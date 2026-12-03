@@ -111,7 +111,7 @@ $GODOT --headless --audio-driver Dummy --path . --script dev/economy_simulation.
 venv/bin/python dev/continuous_integration/precommit.py
 ```
 
-It checks the formatting (add `--overwrite` to fix it), lints, runs the .NET tests, builds, imports, type-checks every GDScript and runs the Godot tests (`tests/godot/test_*.gd`; the levels take a few minutes).
+It checks the formatting (add `--overwrite` to fix it), lints the GDScripts and the GitHub workflows (with actionlint and shellcheck), runs the .NET tests, builds, imports, type-checks every GDScript and runs the Godot tests (`tests/godot/test_*.gd`; the levels take a few minutes).
 
 ## Releasing
 

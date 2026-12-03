@@ -43,8 +43,6 @@ If the camera does not work, play with the keyboard: the first dwarf walks with 
 
 [CameraServerExtension]: https://github.com/j20001970/godot-cameraserver-extension
 
-The macOS app is not notarized: open it the first time with a right click and Open.
-
 ## Acknowledgments
 
 We follow the players with the following models (each model directory contains its license):

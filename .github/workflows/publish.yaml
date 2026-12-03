@@ -3,14 +3,17 @@ name: Publish
 # NOTE (mristin):
 # We package the game for Linux, Windows and macOS when a release is published,
 # and attach the packages to the release. The tags are v1.0.0, v1.0.0-rc1 etc.,
-# the packages jump-n-mine-1.0.0-rc1-*.zip.
+# the packages jump-n-mine-1.0.0-rc1-*.zip. The macOS package is then signed and
+# notarized by the shared workflow of the organization, and attached again in
+# place of the unsigned one.
 #
 # You can also start the workflow by hand. Without a tag, it only tries out the
 # packaging and uploads the packages as the artifacts of the workflow run. With
 # the tag of an existing release, it also attaches the packages to that release,
 # e.g., to a release which was published before this workflow existed. Note that
 # the packages are then built from the branch the workflow runs on, not from the
-# tag.
+# tag. The notarized macOS package is uploaded as the artifact
+# "jump-n-mine-<version>-notarized" in any case.
 #
 # We use only the GitHub's own actions and the preinstalled gh command-line tool.
 
@@ -33,6 +36,10 @@ env:
 jobs:
   package:
     runs-on: ubuntu-latest
+
+    outputs:
+      artifact: jump-n-mine-${{ steps.version.outputs.package_version }}
+      tag: ${{ steps.version.outputs.release_tag }}
 
     steps:
       - name: Checkout
@@ -80,6 +87,7 @@ jobs:
           cp -r "${{ runner.temp }}/godot/templates/." "$templates_dir/"
 
       - name: Determine the version and the release
+        id: version
         # NOTE (mristin):
         # Do not call the variable VERSION! MSBuild picks up the environment
         # variables as properties (case-insensitively), so VERSION would override
@@ -95,8 +103,7 @@ jobs:
           fi
 
           if [ -n "${tag}" ]; then
-            echo "PACKAGE_VERSION=${tag#v}" >> "$GITHUB_ENV"
-            echo "RELEASE_TAG=${tag}" >> "$GITHUB_ENV"
+            package_version="${tag#v}"
 
             # NOTE (mristin):
             # The tag must match the version of the game (project.godot), so
@@ -107,9 +114,16 @@ jobs:
               exit 1
             fi
           else
-            echo "PACKAGE_VERSION=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
-            echo "RELEASE_TAG=" >> "$GITHUB_ENV"
+            package_version="$(git rev-parse --short HEAD)"
           fi
+
+          echo "PACKAGE_VERSION=${package_version}" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=${tag}" >> "$GITHUB_ENV"
+
+          # NOTE (mristin):
+          # The notarize job needs the name of the artifact and the tag, too.
+          echo "package_version=${package_version}" >> "$GITHUB_OUTPUT"
+          echo "release_tag=${tag}" >> "$GITHUB_OUTPUT"
 
       - name: Check the version of ONNX Runtime
         run: |
@@ -174,7 +188,7 @@ jobs:
           test -f build/windows/jump-n-mine.exe
           test -f build/macos/jump-n-mine.zip
 
-          ls -R build | head -100
+          find build | head -100
 
       - name: Check the packaged ONNX Runtime
         run: |
@@ -269,3 +283,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release upload "${RELEASE_TAG}" dist/* --clobber --repo "${{ github.repository }}"
+
+  # NOTE (mristin):
+  # Signs and notarizes the macOS zip with the organization's Developer ID, and
+  # replaces the unsigned zip of the release with it.
+  notarize:
+    needs: package
+    permissions:
+      contents: write
+    uses: dinamika-games/.github/.github/workflows/notarize-macos.yml@main
+    with:
+      artifact: ${{ needs.package.outputs.artifact }}
+      tag: ${{ needs.package.outputs.tag }}
+    secrets: inherit

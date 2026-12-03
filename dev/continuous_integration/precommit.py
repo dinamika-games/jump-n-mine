@@ -148,6 +148,34 @@ def reformat(overwrite: bool) -> int:
     return 0
 
 
+def lint_workflows() -> int:
+    """Lint the GitHub workflows with actionlint, and their scripts with shellcheck."""
+    print("Linting the GitHub workflows...")
+
+    # NOTE (mristin):
+    # The pip packages actionlint-py and shellcheck-py install the binaries next
+    # to the Python interpreter, but not as Python modules. We pass shellcheck
+    # to actionlint explicitly, so that it lints the scripts of the workflows
+    # the same everywhere, and not only where shellcheck happens to be on the
+    # path (as on the GitHub runners).
+    bin_dir = pathlib.Path(sys.executable).parent
+    actionlint = shutil.which("actionlint", path=str(bin_dir))
+    shellcheck = shutil.which("shellcheck", path=str(bin_dir))
+    if actionlint is None or shellcheck is None:
+        print(
+            f"Could not find actionlint and shellcheck in {bin_dir}. "
+            "Install dev/requirements.txt; see CONTRIBUTING.md.",
+            file=sys.stderr,
+        )
+        return 1
+
+    return call_and_report(
+        verb="lint the GitHub workflows",
+        cmd=[actionlint, "-shellcheck", shellcheck],
+        cwd=REPO_ROOT,
+    )
+
+
 def check_scripts(godot: str, jobs: int) -> int:
     """Type-check every GDScript in parallel."""
     scripts = sorted(
@@ -316,6 +344,8 @@ def main() -> int:
                 cmd=[sys.executable, "-m", "gdtoolkit.linter", "scenes", "tests/godot"],
                 cwd=REPO_ROOT,
             )
+            if exit_code == 0:
+                exit_code = lint_workflows()
 
         elif step == Step.DOTNET_TEST:
             print("Running the C# unit tests...")
